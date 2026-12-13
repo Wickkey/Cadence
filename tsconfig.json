@@ -6,10 +6,13 @@
     { "path": "./packages/audio-engine" },
     { "path": "./packages/analysis" },
     { "path": "./packages/chords" },
+    { "path": "./packages/lyrics" },
     { "path": "./packages/stem-separation" },
     { "path": "./packages/react" },
     { "path": "./packages/ui" },
     { "path": "./apps/web" },
-    { "path": "./apps/web/tsconfig.node.json" }
+    { "path": "./apps/web/tsconfig.node.json" },
+    { "path": "./apps/extension" },
+    { "path": "./apps/extension/tsconfig.node.json" }
   ]
 }

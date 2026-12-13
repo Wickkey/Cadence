@@ -1,0 +1,17 @@
+{
+  "name": "@cadence/lyrics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Synced lyrics: LRCLIB lookup with alignment to the song, and in-browser Whisper transcription as a fallback.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cadence/music": "0.1.0",
+    "@huggingface/transformers": "4.3.2",
+    "@cadence/dsp": "0.1.0"
+  }
+}

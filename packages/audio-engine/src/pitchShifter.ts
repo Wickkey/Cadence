@@ -10,20 +10,33 @@ import stretchUrl from 'signalsmith-stretch?url'
 // minifying it breaks the worklet silently (node creation never resolves).
 // `?url` ships the file as a static asset; it's loaded at runtime instead.
 // (In dev the same applies to pre-bundling; see optimizeDeps in vite.config.ts.)
+//
+// The same file also registers the processor when evaluated inside an
+// AudioWorklet, so it's used directly as the worklet module (`moduleUrl`)
+// instead of the library's default blob: URL, which extension pages' and
+// strict sites' security policies forbid.
+export type PitchShifter = StretchNode
+
+let libraryUrl: string = stretchUrl
 let library: Promise<typeof SignalsmithStretchFn> | null = null
-function loadSignalsmith(): Promise<typeof SignalsmithStretchFn> {
-  library ??= import(/* @vite-ignore */ stretchUrl).then(
-    (module: { default: typeof SignalsmithStretchFn }) => module.default,
-  )
-  return library
+
+/**
+ * Where to load the Signalsmith library from. Apps bundled by Vite needn't
+ * call this; a browser extension's content script passes its own
+ * chrome.runtime.getURL(...) for the shipped file.
+ */
+export function configurePitchShifter(options: { libraryUrl: string }): void {
+  libraryUrl = options.libraryUrl
+  library = null
 }
 
-// Pitch shifting uses Signalsmith Stretch (MIT): a phase-vocoder-style
-// stretcher compiled to WASM, running in an AudioWorklet. It replaced
-// SoundTouch, whose WSOLA splicing glitched audibly several times a second on
-// sustained vocals (~−34 dB distortion on a pure tone vs ~−55 dB here).
-
-export type PitchShifter = StretchNode
+function loadSignalsmith(): Promise<typeof SignalsmithStretchFn> {
+  library ??= import(/* @vite-ignore */ libraryUrl).then((module: { default: typeof SignalsmithStretchFn }) => {
+    module.default.moduleUrl = libraryUrl
+    return module.default
+  })
+  return library
+}
 
 /**
  * Creates a pitch shifter for live input: whatever is connected to it comes

@@ -111,7 +111,9 @@ Gotcha: the library builds its worklet by stringifying its own functions, so
 its code must reach the browser untouched. It's excluded from Vite's
 dependency pre-bundling and loaded at runtime from a `?url` asset
 (`pitchShifter.ts`); bundling or minifying it makes node creation hang with
-no error.
+no error. The same file is also used as the AudioWorklet module
+(`moduleUrl`), instead of the library's default blob: URL, which extension
+pages and strict sites forbid.
 
 ## Key and BPM detection (`@cadence/analysis`)
 
@@ -151,6 +153,87 @@ song, never blocking playback).
 - BPM runs on a mono mixdown decimated to ~11 kHz.
 - Tests synthesize chord progressions in six keys and drum loops at ten
   tempos and check the answers (exact key; ±1 BPM, or the folded octave).
+
+## Chords (`@cadence/chords`)
+
+**Model: ChordMini's BTC.** A Bi-directional Transformer for Chord
+recognition, improved by pseudo-labelling over 1,000 h of audio plus
+selective knowledge distillation (DAFx 2026). The paper reports it beats the
+original BTC, the long-standing reference open chord model, on all seven
+mir_eval metrics. Chords are 170 classes: 12 roots × 14 qualities, plus
+no-chord and unknown.
+
+**Pipeline**, ported from ChordMini's recommended inference:
+- log-CQT at 22,050 Hz, hop 2048, from C1, 144 bins;
+- normalized with the checkpoint's statistics;
+- 108-frame windows at 50% overlap;
+- Gaussian-smoothed logits summed across windows, then argmax;
+- a 9-frame majority filter;
+- segments of at least 0.5 s.
+
+**Running it:** exported to ONNX (13 MB) and run on WASM in a Worker. A
+4-minute song takes about 3–7 s.
+
+**Verified:** 99.56% frame agreement with the Python reference across 27
+songs (worst song 99.0%).
+
+**Display:** `@cadence/music` turns classes into names (`Cm7`, `B♭maj7`),
+transposes them with the key control, and spells sharps or flats by the key
+signature you're hearing.
+
+## Constant-Q transform (`@cadence/dsp`)
+
+Both models were trained on `librosa.cqt` features, so `cqt()` reproduces
+librosa's algorithm step by step:
+- early downsampling;
+- per octave, an STFT times the sparsified FFT filter bank (1% sparsity), then halving;
+- √(length) scaling.
+
+Only the resampler differs (ours vs soxr). Unit tests compare it with librosa
+fixtures for both models' settings. End to end, the ports match the Python
+originals: 27/27 keys and 99.6% of chord frames.
+
+## Lyrics (`@cadence/lyrics`)
+
+No open model has been benchmarked on sung Indian-language lyrics, so lyrics
+are looked up first and transcribed only as a fallback.
+
+1. **LRCLIB lookup** by title.
+   - Tries several queries built from the title's "｜" sections and " - " parts.
+   - Ranks by: name found in the title, then synced, then closest length.
+   - On 27 songs: lyrics found for 27, synced for 26.
+2. **Alignment** to this recording.
+   - Vocal activity (log RMS of the separated vocals, 10 Hz) is
+     cross-correlated with when lyric lines are sung, over ±90 s.
+   - That fixes offsets from video edits (e.g. +6.7 s on Kesariya).
+   - The score also re-ranks versions. It picked the right song where names
+     misled (0.61 vs 0.33), and rejected a mislabelled entry (0.38 vs 0.57).
+3. **Whisper**, via transformers.js in a Worker.
+   - large-v3-turbo, 4-bit, on WebGPU; Whisper base on CPU.
+   - It runs on the vocals stem and is marked as auto-transcribed.
+
+**Chords above words** (`buildChordSheet` in `@cadence/music`):
+- Each chord change is placed over the word sung at that moment: Whisper
+  gives word times; LRC lines are spread evenly over the line.
+- Breaks, intro and outro become chord-only rows.
+
+## YouTube extension (`apps/extension`)
+
+A Manifest V3 extension with two parts:
+- **Content script:** owns YouTube's `<video>` and its Web Audio graph
+  (shifter, rough L−R vocal cut, capture tap).
+- **Panel:** an extension page in an iframe at the top of YouTube's right
+  column. It runs the same React hooks and components as the web app, plus
+  the models in workers.
+
+**Prepare** captures the video at 2× with pitch preservation off, so the
+samples are the song at half the rate. It skips ads and stops just before the
+end, so autoplay doesn't trigger.
+
+**Stems** play from the panel's `PlaybackEngine`, following the video's
+play, pause, seek and speed; the measured drift is about 15 ms.
+
+Details and install steps are in its README.
 
 ## Stem separation
 
@@ -216,9 +299,8 @@ Pages/Netlify) and `apps/web/vercel.json` (Vercel) so production deploys keep mu
 ## Planned (not built yet)
 
 - **Mixer**: per-stem volume (mute already exists via the gain nodes) and solo.
-- **Lyric sync**: user-provided lyrics + Whisper word-level timestamps,
-  aligned against the separated vocal stem, rendered as karaoke-style
-  captions during playback. Never scraped or bundled by the app.
+- **Word-level lyric timing** for LRC lyrics, e.g. via forced alignment
+  on the vocals stem.
 - **Time signature**: 3/4, 4/4, 5/4 via accent patterns on the onset
   envelope `@cadence/analysis` already computes.
 - **Key changes**: Keysh also reports opening/closing keys (first/last

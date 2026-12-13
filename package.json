@@ -14,7 +14,8 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
-    "prepare-model": "npm run prepare-model -w @cadence/stem-separation -- --out apps/web/public/models/htdemucs-web.onnx"
+    "prepare-model": "npm run prepare-model -w @cadence/stem-separation -- --out apps/web/public/models/htdemucs-web.onnx",
+    "build:extension": "npm run build -w @cadence/extension"
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",

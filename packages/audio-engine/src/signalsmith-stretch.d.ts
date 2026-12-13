@@ -21,8 +21,11 @@ declare module 'signalsmith-stretch' {
     latency(): Promise<number>
   }
 
-  export default function SignalsmithStretch(
-    context: BaseAudioContext,
-    options?: AudioWorkletNodeOptions,
-  ): Promise<StretchNode>
+  interface SignalsmithStretchFactory {
+    (context: BaseAudioContext, options?: AudioWorkletNodeOptions): Promise<StretchNode>
+    /** URL of the AudioWorklet module; defaults to a generated blob: URL. */
+    moduleUrl?: string
+  }
+  const SignalsmithStretch: SignalsmithStretchFactory
+  export default SignalsmithStretch
 }

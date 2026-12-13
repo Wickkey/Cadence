@@ -30,7 +30,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #0f1014;
     --surface: #17181e;
@@ -46,6 +46,24 @@
     --track: #2e2f3a;
     --shadow: none;
   }
+}
+
+/* An app can force a theme: <html data-theme="dark|light">. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1014;
+  --surface: #17181e;
+  --surface-2: #1f2028;
+  --border: #2a2b35;
+  --text: #ececf1;
+  --text-muted: #9a9aab;
+  --accent: #8b95ff;
+  --accent-hover: #a1a9ff;
+  --accent-contrast: #0f1014;
+  --accent-soft: #23264a;
+  --danger: #ff7b7b;
+  --track: #2e2f3a;
+  --shadow: none;
 }
 
 /* ---------- Base ---------- */
@@ -503,4 +521,176 @@ p {
 .bpm-fix {
   display: inline-flex;
   gap: 2px;
+}
+
+/* ---------- Chord strip ---------- */
+.chord-strip {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.chord-strip__now,
+.chord-strip__next {
+  display: flex;
+  flex-direction: column;
+}
+
+.chord-strip__label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.chord-strip__chord {
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.chord-strip__chord--next {
+  font-size: 1.4rem;
+  color: var(--text);
+}
+
+.chord-strip__in,
+.chord-strip__status {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ---------- Lyrics sheet ---------- */
+.sheet {
+  list-style: none;
+  margin: 0;
+  padding: 8px 4px;
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  scroll-behavior: smooth;
+}
+
+.sheet__line {
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.sheet__line--active {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.sheet__line--past {
+  opacity: 0.7;
+}
+
+.sheet__seek {
+  all: unset;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35em;
+  width: 100%;
+  cursor: pointer;
+}
+
+.sheet__seek:focus-visible {
+  border-radius: 6px;
+  box-shadow: var(--focus);
+}
+
+.sheet__word {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.sheet__chord {
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: pre;
+}
+
+.sheet__text {
+  font-size: 1.05rem;
+}
+
+.sheet__line--active .sheet__text {
+  font-weight: 600;
+}
+
+.sheet__instrumental {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* ---------- Lyrics toolbar ---------- */
+.lyrics-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lyrics-bar__source {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.lyrics-bar__warn {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.lyrics-bar__credit,
+.lyrics-bar__busy {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.lyrics-bar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.lyrics-bar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lyrics-bar__offset {
+  min-width: 5.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.lyrics-bar select,
+.lyrics-bar__search {
+  max-width: 220px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.lyrics-bar__search {
+  width: 160px;
 }

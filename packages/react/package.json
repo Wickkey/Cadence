@@ -12,7 +12,9 @@
     "@cadence/music": "0.1.0",
     "@cadence/audio-engine": "0.1.0",
     "@cadence/analysis": "0.1.0",
-    "@cadence/stem-separation": "0.1.0"
+    "@cadence/stem-separation": "0.1.0",
+    "@cadence/chords": "0.1.0",
+    "@cadence/lyrics": "0.1.0"
   },
   "peerDependencies": {
     "react": "^18.3.1"

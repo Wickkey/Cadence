@@ -9,11 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@cadence/music": "0.1.0",
-    "@cadence/audio-engine": "0.1.0",
     "@cadence/analysis": "0.1.0",
-    "@cadence/stem-separation": "0.1.0",
+    "@cadence/audio-engine": "0.1.0",
+    "@cadence/chords": "0.1.0",
+    "@cadence/dsp": "0.1.0",
+    "@cadence/lyrics": "0.1.0",
+    "@cadence/music": "0.1.0",
     "@cadence/react": "0.1.0",
+    "@cadence/stem-separation": "0.1.0",
     "@cadence/ui": "0.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

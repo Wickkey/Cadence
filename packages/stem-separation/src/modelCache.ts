@@ -51,7 +51,9 @@ export async function loadDemucsModel(
     onProgress,
   }: { cacheName?: string; onProgress?: (fraction: number) => void } = {},
 ): Promise<ArrayBuffer> {
-  const hasCacheStorage = typeof caches !== 'undefined'
+  // Cache Storage only holds http(s) responses; a model shipped inside a
+  // browser extension (chrome-extension://) is local anyway.
+  const hasCacheStorage = typeof caches !== 'undefined' && /^https?:/.test(new URL(url, location.href).protocol)
   if (hasCacheStorage) deleteStaleCaches()
 
   const cache = hasCacheStorage

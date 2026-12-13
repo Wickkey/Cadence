@@ -31,8 +31,19 @@ audio file, its lyrics, and the separated stems never leave the tab.
   under 50% sure. A ½× / 2× fix corrects a BPM that's off by an octave.
 - **Downloads** (WAV) of the song/mix and of each stem, in the chosen key and
   tempo (e.g. `Song (+2, 110 BPM).wav`).
+- **Chords:** detected with [ChordMini](https://github.com/ptnghia-j/ChordMini)'s
+  BTC model, the strongest open chord recognizer. The browser port matches
+  the Python original on 99.6% of frames. Chords follow your transpose.
+- **Lyrics with chords above the words:**
+  - **Lookup:** synced lyrics from [LRCLIB](https://lrclib.net), found by title.
+  - **Alignment:** once stems exist, the lyrics are lined up with the actual
+    vocals, which also picks the right version.
+  - **Transcription:** Whisper can transcribe the vocals instead.
+  - **Playback:** the sheet follows playback; click a line to jump there.
+- **YouTube extension** ([`apps/extension`](apps/extension)): all of the
+  above on YouTube videos, in a panel beside the video. Personal use.
 
-**Not yet built:** per-stem volume, lyric sync, time-signature detection.
+**Not yet built:** per-stem volume, time-signature detection, key changes within a song.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Repository layout
@@ -43,13 +54,17 @@ README; lint rules stop packages from reaching into each other.
 
 | Package | What it is | May depend on |
 |---|---|---|
-| [`@cadence/music`](packages/music) | Pure helpers: keys, semitones, tempo math, formatting | nothing |
+| [`@cadence/music`](packages/music) | Pure helpers: keys, chords, chord sheets, tempo math, formatting | nothing |
+| [`@cadence/dsp`](packages/dsp) | FFT, resampling, librosa-equivalent constant-Q transform | nothing |
 | [`@cadence/audio-engine`](packages/audio-engine) | Playback with transpose + tempo, offline render, decode, WAV | music |
-| [`@cadence/analysis`](packages/analysis) | Key and BPM detection (Web Worker) | music |
+| [`@cadence/analysis`](packages/analysis) | Key (Keysh) and BPM detection (Web Worker) | music, dsp |
+| [`@cadence/chords`](packages/chords) | Chord recognition (ChordMini BTC, Web Worker) | music, dsp |
+| [`@cadence/lyrics`](packages/lyrics) | Synced lyrics: LRCLIB lookup, vocal alignment, Whisper | music, dsp |
 | [`@cadence/stem-separation`](packages/stem-separation) | htdemucs stem separation (Web Worker, WebGPU/WASM) | music |
-| [`@cadence/react`](packages/react) | React hooks over the engines | the three engines, music |
+| [`@cadence/react`](packages/react) | React hooks over the engines | the engines, music |
 | [`@cadence/ui`](packages/ui) | Presentational components + design tokens | music |
-| [`apps/web`](apps/web) | The Cadence app | everything |
+| [`apps/web`](apps/web) | The Cadence web app | everything |
+| [`apps/extension`](apps/extension) | Cadence for YouTube (Chrome extension) | everything |
 
 A new app (another web app, a different UI, a non-React app) can use any
 subset; the engines don't know about React or about each other.
@@ -63,7 +78,7 @@ npm run dev
 ```
 
 Open the printed local URL and choose a song. Playback, transpose and tempo
-work immediately; key and BPM appear within a second or two. **Separate
+work immediately; key, BPM, chords and lyrics appear within a few seconds. **Separate
 stems** loads the model (from `apps/web/public/models/`, then cached by the
 browser) and processes the song in ~8 s chunks.
 
@@ -102,13 +117,15 @@ Run from the repo root:
 - `npm run typecheck` — type-check only
 - `npm run lint` — lint, including the package-boundary rules
 - `npm run prepare-model` — download and patch the separation model (`-- --force` to rebuild)
+- `npm run build:extension` — build the YouTube extension into `apps/extension/dist`
 
 ## License
 
 Cadence's code is MIT — see [LICENSE](LICENSE). Its dependencies are
 MIT-licensed too (React, Vite, onnxruntime-web, htdemucs, the Signalsmith
-Stretch pitch shifter, and Keysh's code), **with one exception: the Keysh key
-model** (`packages/analysis/src/keysh/keysh-162k.onnx`) is
+Stretch pitch shifter, ChordMini's code and chord model, Whisper, Keysh's
+code), or Apache-2.0 (transformers.js). Lyrics fetched from LRCLIB remain the
+songwriters' copyright. **One exception: the Keysh key model** (`packages/analysis/src/keysh/keysh-162k.onnx`) is
 [CC BY-NC-SA 4.0](packages/analysis/src/keysh/MODEL-LICENSE.txt), which
 means:
 

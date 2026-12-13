@@ -1,12 +1,24 @@
 import { decodeAndResample } from '@cadence/audio-engine'
-import { bpmAtRate, stripExtension } from '@cadence/music'
-import { useExport, usePlayer, useSongAnalysis, useStemSeparation } from '@cadence/react'
+import { WHISPER_LANGUAGES } from '@cadence/lyrics'
+import { bpmAtRate, stripExtension, transposeKey } from '@cadence/music'
+import {
+  useChords,
+  useChordSheet,
+  useExport,
+  useLyrics,
+  usePlayer,
+  useSongAnalysis,
+  useStemSeparation,
+} from '@cadence/react'
 import { STEM_NAMES, type StemName } from '@cadence/stem-separation'
 import {
   BpmCorrection,
+  ChordStrip,
   DownloadIcon,
   FileDropzone,
   KeyBadge,
+  LyricsSheet,
+  LyricsToolbar,
   SeparationProgress,
   StemList,
   TempoControl,
@@ -19,6 +31,8 @@ import { MODEL_URL } from './config'
 
 interface Song {
   name: string
+  /** The original file name, used to look up lyrics. */
+  fileName: string
   buffer: AudioBuffer
 }
 
@@ -49,9 +63,16 @@ function App() {
   const player = usePlayer()
   const separation = useStemSeparation({ modelUrl: MODEL_URL })
   const analysis = useSongAnalysis(song?.buffer ?? null)
+  const chords = useChords(song?.buffer ?? null)
   const { exporting, error: exportError, exportTracks } = useExport()
   const { load: loadTracks, setRate, setSemitones } = player
   const { stems, reset: resetSeparation } = separation
+  const lyrics = useLyrics({
+    title: song?.fileName ?? '',
+    duration: song?.buffer.duration ?? 0,
+    audio: song?.buffer ?? null,
+    vocals: stems?.vocals ?? null,
+  })
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -61,7 +82,7 @@ function App() {
       try {
         const buffer = await decodeAndResample(file)
         if (run !== loadRunRef.current) return
-        setSong({ name: stripExtension(file.name), buffer })
+        setSong({ name: stripExtension(file.name), fileName: file.name, buffer })
         setBpmFactor(1)
         await loadTracks({ original: buffer }, { fresh: true })
         // A new song starts at its own tempo (the key setting carries over,
@@ -93,6 +114,29 @@ function App() {
   const detected = analysis.status === 'done' ? analysis.analysis : null
   const originalBpm = detected && detected.tempo.bpm > 0 ? detected.tempo.bpm * bpmFactor : null
   const exportSettings = { semitones, rate, bpm: originalBpm ? bpmAtRate(originalBpm, rate) : null }
+
+  const heardKey = detected ? transposeKey(detected.key.key, semitones) : null
+  const sheet = useChordSheet({
+    chords: chords.status === 'done' ? chords.analysis.segments : null,
+    lines: lyrics.lines,
+    semitones,
+    key: heardKey,
+    position: player.state.position,
+    duration: player.state.duration,
+  })
+  const lyricsBusy =
+    lyrics.state.status === 'searching'
+      ? 'Searching for lyrics…'
+      : lyrics.state.status === 'transcribing' && lyrics.state.progress
+        ? lyrics.state.progress.stage === 'download'
+          ? `Downloading Whisper (one time) ${Math.round(lyrics.state.progress.fraction * 100)}%…`
+          : 'Transcribing the vocals… (a minute or two)'
+        : lyrics.state.status === 'not-found'
+          ? 'No lyrics found online. Search by name, or transcribe them.'
+          : lyrics.state.status === 'error'
+            ? `Lyrics: ${lyrics.state.error}`
+            : null
+  const totalOffset = (lyrics.state.autoOffset ?? 0) + lyrics.state.nudge
 
   const audibleStems = stems ? STEM_NAMES.filter((s) => !muted[s]) : []
   const mixTracks = song ? (stems ? audibleStems.map((s) => stems[s]) : [song.buffer]) : []
@@ -185,6 +229,45 @@ function App() {
         )}
 
         {song && (
+          <section className="card" aria-labelledby="sheet-title">
+            <div className="card__header">
+              <h2 id="sheet-title" className="card__title">
+                Chords &amp; lyrics
+              </h2>
+              {!stems && lyrics.state.lyrics?.source === 'lrclib' && (
+                <span className="card__meta">Separate stems to line lyrics up automatically</span>
+              )}
+            </div>
+            <ChordStrip
+              current={sheet.current}
+              next={sheet.next}
+              nextIn={sheet.nextIn}
+              status={chords.status === 'detecting' ? 'Detecting chords…' : chords.status === 'error' ? `Chords failed: ${chords.message}` : undefined}
+            />
+            <LyricsSheet lines={sheet.lines} activeIndex={sheet.activeIndex} onSeek={(t) => void player.seek(t)} />
+            <LyricsToolbar
+              title={lyrics.state.lyrics?.title ?? null}
+              credit={lyrics.state.lyrics?.credit ?? null}
+              uncertain={lyrics.state.status === 'found' && !lyrics.state.confident}
+              versions={lyrics.state.candidates.slice(0, 12).map((c) => ({
+                id: c.id,
+                label: `${c.trackName} — ${c.artistName} (${Math.round(c.duration)} s${c.synced ? '' : ', untimed'}) · ${c.preview.slice(0, 24)}`,
+              }))}
+              selectedId={lyrics.state.selectedId}
+              onSelect={lyrics.select}
+              offset={totalOffset}
+              aligned={lyrics.state.autoOffset !== null}
+              onNudge={lyrics.nudgeBy}
+              query={lyrics.state.query}
+              onSearch={(q) => void lyrics.search(q)}
+              languages={WHISPER_LANGUAGES}
+              onTranscribe={(lang) => void lyrics.transcribe(lang)}
+              busy={lyricsBusy}
+            />
+          </section>
+        )}
+
+        {song && (
           <section className="card" aria-labelledby="stems-title">
             <div className="card__header">
               <h2 id="stems-title" className="card__title">
@@ -235,9 +318,16 @@ function App() {
       </main>
 
       <footer className="footer">
-        <p>Your audio never leaves this tab.</p>
         <p>
-          Key detection uses the{' '}
+          Your audio never leaves this tab. Only the song's title is sent to LRCLIB to look up
+          lyrics.
+        </p>
+        <p>
+          Chords by{' '}
+          <a href="https://github.com/ptnghia-j/ChordMini" target="_blank" rel="noreferrer">
+            ChordMini
+          </a>{' '}
+          (MIT). Key detection uses the{' '}
           <a href="https://github.com/dmckean44/keysh" target="_blank" rel="noreferrer">
             Keysh
           </a>{' '}
