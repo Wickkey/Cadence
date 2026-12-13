@@ -11,6 +11,16 @@ const crossOriginIsolationHeaders = {
 
 export default defineConfig({
   plugins: [react()],
+  // Pre-bundling would move onnxruntime-web into node_modules/.vite/deps,
+  // where its `new URL('*.wasm', import.meta.url)` lookups can't find the
+  // .wasm files that sit next to it in node_modules/onnxruntime-web/dist.
+  //
+  // signalsmith-stretch stringifies its own functions to build its
+  // AudioWorklet module; esbuild's CommonJS wrapping breaks that code, and
+  // node creation then hangs forever.
+  optimizeDeps: {
+    exclude: ['onnxruntime-web', 'signalsmith-stretch'],
+  },
   worker: {
     format: 'es',
   },

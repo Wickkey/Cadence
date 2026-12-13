@@ -9,7 +9,7 @@ function writeString(view: DataView, offset: number, str: string) {
   for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i))
 }
 
-/** Encodes an AudioBuffer as a 16-bit PCM WAV Blob, for stem download. */
+/** Encodes an AudioBuffer as a 16-bit PCM WAV Blob, for download. */
 export function audioBufferToWav(buffer: AudioBuffer): Blob {
   const numChannels = buffer.numberOfChannels
   const sampleRate = buffer.sampleRate

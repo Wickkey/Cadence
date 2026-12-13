@@ -1,4 +1,4 @@
-import * as ort from 'onnxruntime-web/webgpu'
+import type * as Ort from 'onnxruntime-web/webgpu'
 import { STEM_NAMES } from '../../lib/constants'
 import { createDemucsSession, type DemucsSession } from '../../lib/onnxSession'
 import type { ChunkStemResult, WorkerRequest, WorkerResponse } from './types'
@@ -18,7 +18,7 @@ function flattenChannels(samples: Float32Array[]): Float32Array {
 }
 
 /** htdemucs's "stems" output is [stem][channel][time], in STEM_NAMES order. */
-function unpackStems(stems: ort.Tensor): ChunkStemResult {
+function unpackStems(stems: Ort.Tensor): ChunkStemResult {
   const [, numStems, numChannels, length] = stems.dims
   const data = stems.data as Float32Array
   const result = {} as ChunkStemResult
@@ -43,7 +43,7 @@ async function handleMessage(message: WorkerRequest): Promise<void> {
       if (!demucsSession) throw new Error('Model not loaded yet')
       const { chunk } = message
       const inputData = flattenChannels(chunk.samples)
-      const mix = new ort.Tensor('float32', inputData, [
+      const mix = new demucsSession.ort.Tensor('float32', inputData, [
         1,
         chunk.samples.length,
         chunk.length,

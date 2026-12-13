@@ -1,4 +1,4 @@
-import { TARGET_CHANNELS, TARGET_SAMPLE_RATE } from '../../lib/constants'
+import { TARGET_CHANNELS, TARGET_SAMPLE_RATE } from '../lib/constants'
 
 /**
  * Decodes an uploaded file into PCM and resamples it to the sample rate and

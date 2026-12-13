@@ -4,6 +4,7 @@ export type SeparationPhase =
   | 'idle'
   | 'decoding'
   | 'downloading-model'
+  | 'loading-model'
   | 'separating'
   | 'done'
   | 'error'
