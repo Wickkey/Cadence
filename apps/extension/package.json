@@ -1,0 +1,25 @@
+{
+  "name": "@cadence/extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cadence for YouTube: a Chrome extension built from the Cadence packages (personal use).",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && vite build --config vite.content.config.ts && node scripts/copy-assets.mjs"
+  },
+  "dependencies": {
+    "@cadence/analysis": "0.1.0",
+    "@cadence/audio-engine": "0.1.0",
+    "@cadence/chords": "0.1.0",
+    "@cadence/lyrics": "0.1.0",
+    "@cadence/music": "0.1.0",
+    "@cadence/react": "0.1.0",
+    "@cadence/stem-separation": "0.1.0",
+    "@cadence/ui": "0.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10"
+  }
+}

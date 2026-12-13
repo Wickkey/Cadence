@@ -1,0 +1,79 @@
+/* The panel fills its iframe in YouTube's right column (~400 px wide). */
+body {
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel__brand {
+  font-weight: 700;
+  margin-right: auto;
+}
+
+.panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.panel__prepare {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.panel__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.panel__hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.panel__empty {
+  padding: 16px;
+  color: var(--text-muted);
+}
+
+.panel__footer {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.controls__tempo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.panel .sheet {
+  max-height: 300px;
+}
+
+.panel .chord-strip__chord {
+  font-size: 2rem;
+}
+
+.panel .control__caption {
+  display: none;
+}
