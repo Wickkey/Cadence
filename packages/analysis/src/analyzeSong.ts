@@ -1,6 +1,6 @@
 import type { SongAnalysis } from './analyze'
 import type { AnalysisRequest, AnalysisResponse } from './protocol'
-import { mixToMono } from './resample'
+import { mixToMono } from '@cadence/dsp'
 
 /** Anything with PCM channels: an AudioBuffer or plain arrays. */
 export type AudioInput = AudioBuffer | { channels: Float32Array[]; sampleRate: number }

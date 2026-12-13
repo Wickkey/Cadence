@@ -1,4 +1,4 @@
-import { forEachSpectrum } from './fft'
+import { forEachSpectrum } from '@cadence/dsp'
 
 /**
  * Tempo (BPM) detection: an onset-strength envelope (how much new energy

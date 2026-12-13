@@ -1,5 +1,5 @@
 import { pitchClass, type MusicalKey } from '@cadence/music'
-import { forEachSpectrum } from './fft'
+import { forEachSpectrum } from '@cadence/dsp'
 
 /**
  * Classic key detection, used as the fallback when the Keysh model can't

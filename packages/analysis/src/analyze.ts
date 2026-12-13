@@ -1,6 +1,6 @@
 import { detectKey, type KeyEstimate } from './key'
 import { detectKeyKeysh } from './keysh/detect'
-import { decimate, decimationFactor } from './resample'
+import { decimate, decimationFactor } from '@cadence/dsp'
 import { detectTempo, type TempoEstimate } from './tempo'
 
 export interface SongAnalysis {

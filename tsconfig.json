@@ -2,8 +2,10 @@
   "files": [],
   "references": [
     { "path": "./packages/music" },
+    { "path": "./packages/dsp" },
     { "path": "./packages/audio-engine" },
     { "path": "./packages/analysis" },
+    { "path": "./packages/chords" },
     { "path": "./packages/stem-separation" },
     { "path": "./packages/react" },
     { "path": "./packages/ui" },

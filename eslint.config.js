@@ -6,11 +6,17 @@ import tseslint from 'typescript-eslint'
 
 // Architecture rules: which package may import which. See docs/ARCHITECTURE.md.
 //
-//   music  ←  audio-engine, analysis, stem-separation  ←  react  ←  apps/*
+//   music, dsp  ←  audio-engine, analysis, stem-separation, chords, lyrics  ←  react  ←  apps/*
 //     ↑                                                             │
 //     └──────────────  ui (React components, data-driven)  ←────────┘
 const REACT = ['react', 'react-dom', 'react/*']
-const ENGINES = ['@cadence/audio-engine', '@cadence/analysis', '@cadence/stem-separation']
+const ENGINES = [
+  '@cadence/audio-engine',
+  '@cadence/analysis',
+  '@cadence/stem-separation',
+  '@cadence/chords',
+  '@cadence/lyrics',
+]
 const BINDINGS = ['@cadence/react', '@cadence/ui']
 const APPS = ['@cadence/web']
 
@@ -53,24 +59,26 @@ export default tseslint.config(
     },
   },
   boundary(
-    ['packages/music/**'],
+    ['packages/music/**', 'packages/dsp/**'],
     [...REACT, '@cadence/*'],
-    '@cadence/music is the dependency-free base: no React, no other packages.',
+    '@cadence/music and @cadence/dsp are the dependency-free base: no React, no other packages.',
   ),
   boundary(
     ['packages/audio-engine/**'],
-    [...REACT, ...BINDINGS, ...APPS, '@cadence/analysis', '@cadence/stem-separation'],
-    'Engines are framework-free and independent: they may only use @cadence/music.',
+    [...REACT, ...BINDINGS, ...APPS, ...ENGINES.filter((e) => e !== '@cadence/audio-engine')],
+    'Engines are framework-free and independent: they may only use @cadence/music and @cadence/dsp.',
   ),
   boundary(
     ['packages/analysis/**'],
-    [...REACT, ...BINDINGS, ...APPS, '@cadence/audio-engine', '@cadence/stem-separation'],
-    'Engines are framework-free and independent: they may only use @cadence/music.',
+    [...REACT, ...BINDINGS, ...APPS, ...ENGINES.filter((e) => e !== '@cadence/analysis')],
+    'Engines are framework-free and independent: they may only use @cadence/music and @cadence/dsp.',
   ),
-  boundary(
-    ['packages/stem-separation/**'],
-    [...REACT, ...BINDINGS, ...APPS, '@cadence/audio-engine', '@cadence/analysis'],
-    'Engines are framework-free and independent: they may only use @cadence/music.',
+  ...['stem-separation', 'chords', 'lyrics'].map((name) =>
+    boundary(
+      [`packages/${name}/**`],
+      [...REACT, ...BINDINGS, ...APPS, ...ENGINES.filter((e) => e !== `@cadence/${name}`)],
+      'Engines are framework-free and independent: they may only use @cadence/music and @cadence/dsp.',
+    ),
   ),
   boundary(
     ['packages/react/**'],

@@ -1,0 +1,11 @@
+{
+  "name": "@cadence/dsp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Signal-processing building blocks: FFT, resampling, a librosa-equivalent constant-Q transform. No dependencies.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

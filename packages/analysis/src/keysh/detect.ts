@@ -10,8 +10,8 @@
  */
 import type { MusicalKey } from '@cadence/music'
 import type { KeyCandidate, KeyEstimate } from '../key'
-import { resample } from '../resample'
-import { CQT_BINS, CQT_SAMPLE_RATE, keyshFrames } from './cqt'
+import { resample } from '@cadence/dsp'
+import { KEYSH_CQT, keyshFrames } from './frames'
 import { excerpts } from './excerpts'
 
 export const KEYSH_MODEL_ID = 'keysh-162k-20261207'
@@ -58,20 +58,21 @@ function keyAt(index: number): MusicalKey {
 export async function detectKeyKeysh(mono: Float32Array, sampleRate: number): Promise<KeyEstimate> {
   // Spectrograms per excerpt (each ≥ 1 s), joined back to back in time.
   const parts = excerpts(mono, sampleRate)
-    .map((x) => resample(x, sampleRate, CQT_SAMPLE_RATE))
-    .filter((x) => x.length >= CQT_SAMPLE_RATE)
+    .map((x) => resample(x, sampleRate, KEYSH_CQT.sampleRate))
+    .filter((x) => x.length >= KEYSH_CQT.sampleRate)
     .map((x) => keyshFrames(x))
   if (parts.length === 0) throw new Error('Keysh needs at least 1 s of audio')
   const total = parts.reduce((n, p) => n + p.frames, 0)
-  const input = new Float32Array(CQT_BINS * total)
+  const bins = KEYSH_CQT.bins
+  const input = new Float32Array(bins * total)
   let offset = 0
   for (const { data, frames } of parts) {
-    for (let k = 0; k < CQT_BINS; k++) input.set(data.subarray(k * frames, (k + 1) * frames), k * total + offset)
+    for (let k = 0; k < bins; k++) input.set(data.subarray(k * frames, (k + 1) * frames), k * total + offset)
     offset += frames
   }
 
   const { ort, session: model } = await loadModel()
-  const outputs = await model.run({ x: new ort.Tensor('float32', input, [1, 1, CQT_BINS, total]) })
+  const outputs = await model.run({ x: new ort.Tensor('float32', input, [1, 1, bins, total]) })
   const probabilities = softmax(outputs.key24.data as Float32Array, TEMPERATURE)
   const chroma = outputs.amount12 ? softmax(outputs.amount12.data as Float32Array) : new Array(12).fill(1 / 12)
 
