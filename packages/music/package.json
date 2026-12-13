@@ -1,0 +1,11 @@
+{
+  "name": "@cadence/music",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure music helpers: semitones, keys, tempo/rate math, formatting. No dependencies.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

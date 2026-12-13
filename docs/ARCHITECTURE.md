@@ -7,30 +7,56 @@ and the ONNX model file (a public, model-only artifact — not user data),
 kept in the browser's Cache Storage after the first load. No user audio,
 lyrics, or derived stems are ever uploaded to or stored on a server.
 
-## Code layout
+## Packages
+
+An npm-workspaces monorepo. Capabilities live in packages that any number of
+apps can share; an app only composes them.
 
 ```
-src/
-  audio/                 Framework-free audio engine (no React)
-    decode.ts            File → AudioBuffer, resampled to 44.1 kHz stereo
-    PlaybackEngine.ts    Synced multi-track playback, mute, transpose
-    transport.ts         Pure play/pause/seek position math (unit-tested)
-    pitchShifter.ts      Signalsmith Stretch loader + pitch-shift node factory
-    limiter.ts           Output headroom + soft clipper (unit-tested)
-    renderMix.ts         Offline render (mix + transpose) for downloads
-    latency.ts           Measures/trims the pitch shifter's delay (unit-tested)
-    wav.ts               AudioBuffer → 16-bit WAV
-  features/
-    player/              usePlayer (engine ↔ React), useExport (downloads)
-    stem-separation/     Chunking, model cache, worker, useStemSeparation
-  components/            Presentational UI only
-  lib/                   Constants, music/time formatting, ONNX session setup
+                         ┌──────────────────┐
+                         │  @cadence/music  │  pure helpers, no deps
+                         └────────▲─────────┘
+        ┌───────────────┬─────────┴─────┬────────────────┐
+┌───────┴────────┐ ┌────┴──────────┐ ┌──┴────────────────┐ │
+│ audio-engine   │ │ analysis      │ │ stem-separation   │ │   framework-free
+│ play/key/tempo │ │ key, BPM      │ │ htdemucs          │ │   engines
+└───────▲────────┘ └────▲──────────┘ └──▲────────────────┘ │
+        └──────────┬────┴───────────────┘            ┌─────┴──────┐
+           ┌───────┴────────┐                        │ @cadence/ui│  components,
+           │ @cadence/react │  hooks                 │            │  data-driven
+           └───────▲────────┘                        └─────▲──────┘
+                   └──────────────┬────────────────────────┘
+                           ┌──────┴──────┐
+                           │  apps/web   │  composition only
+                           └─────────────┘
 ```
 
-Rule of thumb: audio/DSP logic lives in `src/audio` or a feature's pure
-modules and is unit-tested; hooks adapt it to React; components only render.
+**Rules** (enforced by `no-restricted-imports` in `eslint.config.js`):
 
-## Playback and transpose
+- Engines (`audio-engine`, `analysis`, `stem-separation`) never import React
+  and never import each other. Any app, React or not, can use one alone.
+- `@cadence/ui` components take plain data and callbacks; they never touch
+  an engine or a hook, so a different app can feed them its own data.
+- `@cadence/react` binds engines to React and renders nothing.
+- Packages import each other by name (`@cadence/…`), never by relative path,
+  and only through each package's `src/index.ts`.
+- Configuration is passed in, not read from the environment: e.g. the app
+  gives `StemSeparator` its `modelUrl`.
+
+**Consumption:** packages are source-first (`"exports": "./src/index.ts"`);
+the consuming Vite app compiles them, so there's no package build step.
+Requirements a consuming app must meet are in each package's README (for
+example `optimizeDeps.exclude` for `onnxruntime-web` and `signalsmith-stretch`,
+and COOP/COEP headers for multi-threaded separation).
+
+**Workers** are created inside their package with
+`new Worker(new URL('./x.worker.ts', import.meta.url))`, so they work
+wherever the package is used.
+
+Rule of thumb: DSP and audio logic is pure and unit-tested inside an engine;
+hooks adapt it to React; components only render; the app wires them up.
+
+## Playback, transpose and tempo
 
 ```
  source → gain(mute) ─┐         ┌→ delay(latency) → dry ─┐
@@ -57,15 +83,22 @@ modules and is unit-tested; hooks adapt it to React; components only render.
   that is exactly linear below 0.8. The shifter keeps loudness but not
   waveform shape, so peaks grow (≈1.56× on a mastered pop song); hard-clipping
   them sounded like buzzing.
+- **Tempo**: sources play at `playbackRate = rate` (0.5×–2×), which alone
+  would also shift pitch; the shifter compensates with
+  `transpose − 12·log2(rate)` semitones, so key and tempo are independent.
+  The dry path is used only at the original key *and* tempo. Rate changes
+  apply to the running sources (no restart), and `transport.ts` re-bases the
+  playhead so it advances at `rate` song-seconds per second without jumping.
 - Transpose range is ±12 semitones.
 
-**Downloads** run the shifter and limiter in an `OfflineAudioContext`
-(`renderMix.ts`). A 2 s calibration signal is rendered at the same key, the
-delay is measured by cross-correlating loudness envelopes (`latency.ts`), and
-the output is trimmed to start sample-aligned and match the original's length.
-Verified in Chromium: pitch exact (440 Hz → 880 Hz at +12), residual alignment
-0 ms, nothing cut from the end, no samples clipped. Downloads in the original
-key are the untouched audio.
+**Downloads** run the same sources, shifter and limiter in an
+`OfflineAudioContext` (`renderMix.ts`). A 2 s calibration signal is rendered
+at the same shift, the delay is measured by cross-correlating loudness
+envelopes (`latency.ts`), and the output is trimmed to start sample-aligned
+and be exactly original length ÷ rate. Verified in Chromium: pitch exact
+(440 Hz → 880 Hz at +12; 440 Hz stays 440 Hz at 0.5×–2×), alignment exact,
+no samples clipped. Downloads at the original key and tempo are the untouched
+audio.
 
 **Library:** [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)
 (`signalsmith-stretch`, MIT; C++ compiled to WASM, in an AudioWorklet).
@@ -79,6 +112,26 @@ its code must reach the browser untouched. It's excluded from Vite's
 dependency pre-bundling and loaded at runtime from a `?url` asset
 (`pitchShifter.ts`); bundling or minifying it makes node creation hang with
 no error.
+
+## Key and BPM detection (`@cadence/analysis`)
+
+Runs automatically after a song loads, in a Web Worker (~0.9 s for a
+3-minute song), on a mono mixdown decimated to ~11 kHz.
+
+- **Key**: chromagram from a 4096-point STFT. Only spectral peaks between
+  65 Hz and 2.1 kHz count, weighted by closeness to a semitone, and each frame
+  is normalized. The song total is correlated against the 24 rotated
+  Krumhansl–Kessler major/minor profiles. Confidence is the winner's margin
+  over the runner-up; the UI hedges below 0.25 ("~"). Typical accuracy for
+  this method is roughly 70–80% on pop; most misses are the relative key.
+- **BPM**: spectral-flux onset envelope (~172 frames/s) with a ~1 s
+  moving-average subtracted, then autocorrelation over 60–200 BPM. Each period
+  is scored by its own peak plus its 2× and 4× multiples, under a
+  log-Gaussian preference around 120 BPM, with parabolic interpolation for
+  sub-frame precision. The result is folded into 80–160 BPM. Double/half
+  confusion is inherent (is it 70 or 140?), so the UI has a ½× / 2× fix.
+- Tests synthesize chord progressions in six keys and drum loops at ten
+  tempos and check the answers (exact key; ±1 BPM, or the folded octave).
 
 ## Stem separation
 
@@ -105,7 +158,7 @@ inverse-STFT's window-normalization buffer (`/real_istft/*`) in float64, and
 onnxruntime-web's WASM build has no float64 kernels ("Could not find an
 implementation for ConstantOfShape(9)"). `npm run prepare-model` downloads
 the model and rewrites those 342 float64 constants as float32, producing
-`public/models/htdemucs-web.onnx`. Checked against the original with desktop
+`apps/web/public/models/htdemucs-web.onnx`. Checked against the original with desktop
 onnxruntime: max output difference 3e-8.
 
 Hosting: served from `/models/htdemucs-web.onnx` by default; set
@@ -130,27 +183,31 @@ Firefox, older Safari) is ~20× slower than real time and not practical yet.
 `onnxruntime-web/webgpu` bundles its JS glue and finds its `.wasm` via
 `new URL(..., import.meta.url)`, which Vite serves in dev and emits as a
 hashed asset in builds. This requires `optimizeDeps.exclude:
-['onnxruntime-web']` (`vite.config.ts`). Do not set `ort.env.wasm.wasmPaths`
+['onnxruntime-web']` (`apps/web/vite.config.ts`). Do not set `ort.env.wasm.wasmPaths`
 to a `/public` folder: Vite's dev server refuses to `import()` files from
 `/public`.
 
 ### Cross-origin isolation
 
 `onnxruntime-web`'s multi-threaded WASM backend requires
-`SharedArrayBuffer`, which needs COOP/COEP headers. Set in `vite.config.ts`
-(dev/preview) and mirrored in `public/_headers` (Cloudflare Pages/Netlify)
-and `vercel.json` (Vercel) so production deploys keep multi-threading.
+`SharedArrayBuffer`, which needs COOP/COEP headers. Set in `apps/web/vite.config.ts`
+(dev/preview) and mirrored in `apps/web/public/_headers` (Cloudflare
+Pages/Netlify) and `apps/web/vercel.json` (Vercel) so production deploys keep multi-threading.
 
-## Planned slices (not built yet)
+## Planned (not built yet)
 
 - **Mixer**: per-stem volume (mute already exists via the gain nodes) and solo.
-- **Tempo**: Signalsmith Stretch supports it (`rate` in buffer mode, or
-  `playbackRate` on the sources with a compensating pitch in live mode).
 - **Lyric sync**: user-provided lyrics + Whisper word-level timestamps,
   aligned against the separated vocal stem, rendered as karaoke-style
   captions during playback. Never scraped or bundled by the app.
-- **BPM / time signature**: `realtime-bpm-analyzer` for BPM; time-signature
-  detection (3/4, 4/4, 5/4) via beat/onset-interval heuristics on top of it.
+- **Time signature**: 3/4, 4/4, 5/4 via accent patterns on the onset
+  envelope `@cadence/analysis` already computes.
+- **Better key accuracy**: run key detection on the separated bass + other
+  stems (no drums or vocals) once they exist.
+- **Higher-quality tempo**: Signalsmith's buffer mode stretches with its own
+  resampler instead of the browser's `playbackRate`; it needs one node per
+  stem and the audio copied into the worklet.
 
-Each becomes a new `src/features/<slice>/` folder following the same
-pattern: pure logic in `src/audio` or the feature, a hook, thin components.
+A new capability becomes a new package (or a module in an existing engine)
+following the same pattern: pure logic in an engine, a hook in
+`@cadence/react`, data-driven components in `@cadence/ui`.

@@ -22,10 +22,35 @@ audio file, its lyrics, and the separated stems never leave the tab.
   [htdemucs](https://github.com/facebookresearch/demucs) in-browser via
   `onnxruntime-web`, on demand. Once done, playback switches to the stems and
   each can be muted (e.g. mute vocals for karaoke).
-- **Downloads** (WAV) of the song/mix and of each stem, in the chosen key.
+- **Tempo** control as a target BPM (50%–200%), independent of key.
+- **Key and BPM detection**, automatic on load. The key badge follows your
+  transpose (A minor +2 → "B minor"). A ½× / 2× fix corrects a BPM that's
+  off by an octave. Expect about 70–80% key accuracy on pop music; the
+  usual miss is the relative major/minor, shown with a "~" when unsure.
+- **Downloads** (WAV) of the song/mix and of each stem, in the chosen key and
+  tempo (e.g. `Song (+2, 110 BPM).wav`).
 
-**Not yet built:** per-stem volume, tempo control, lyric sync, BPM &
-time-signature detection. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Not yet built:** per-stem volume, lyric sync, time-signature detection.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Repository layout
+
+Cadence is an npm-workspaces monorepo: reusable packages, and apps built from
+them. Each package has one public API (`src/index.ts`), its own tests, and a
+README; lint rules stop packages from reaching into each other.
+
+| Package | What it is | May depend on |
+|---|---|---|
+| [`@cadence/music`](packages/music) | Pure helpers: keys, semitones, tempo math, formatting | nothing |
+| [`@cadence/audio-engine`](packages/audio-engine) | Playback with transpose + tempo, offline render, decode, WAV | music |
+| [`@cadence/analysis`](packages/analysis) | Key and BPM detection (Web Worker) | music |
+| [`@cadence/stem-separation`](packages/stem-separation) | htdemucs stem separation (Web Worker, WebGPU/WASM) | music |
+| [`@cadence/react`](packages/react) | React hooks over the engines | the three engines, music |
+| [`@cadence/ui`](packages/ui) | Presentational components + design tokens | music |
+| [`apps/web`](apps/web) | The Cadence app | everything |
+
+A new app (another web app, a different UI, a non-React app) can use any
+subset; the engines don't know about React or about each other.
 
 ## Getting started
 
@@ -35,9 +60,10 @@ npm run prepare-model   # one-time: downloads + patches the 311 MB separation mo
 npm run dev
 ```
 
-Open the printed local URL and choose a song. Playback and transpose work
-immediately. **Separate stems** loads the model (from `public/models/`, then
-cached by the browser) and processes the song in ~8 s chunks.
+Open the printed local URL and choose a song. Playback, transpose and tempo
+work immediately; key and BPM appear within a second or two. **Separate
+stems** loads the model (from `apps/web/public/models/`, then cached by the
+browser) and processes the song in ~8 s chunks.
 
 Separation speed depends on WebGPU: in Chrome on an Apple-silicon Mac it runs
 faster than real time; without WebGPU (CPU/WASM fallback) it's ~20× slower
@@ -50,26 +76,30 @@ to float32 (output identical to within 3e-8). Details in
 
 ### Deploying
 
-`public/models/htdemucs-web.onnx` is git-ignored and too large for most static
+`apps/web/public/models/htdemucs-web.onnx` is git-ignored and too large for most static
 hosts' per-file limits. Upload it somewhere that serves it with CORS headers
 (e.g. a Hugging Face repo or an object-storage bucket) and build with
-`VITE_DEMUCS_MODEL_URL=<that URL> npm run build`.
+`VITE_DEMUCS_MODEL_URL=<that URL> npm run build`. The deployable site is
+`apps/web/dist/` (on Vercel, set the project root to `apps/web`).
 
 ### Why does the dev server set COOP/COEP headers?
 
 `onnxruntime-web`'s multi-threaded WASM backend needs `SharedArrayBuffer`,
 which browsers only expose to [cross-origin isolated](https://web.dev/coop-coep/)
-pages. `vite.config.ts` sets these headers for `dev`/`preview`; `public/_headers`
-and `vercel.json` do the same for static hosting (Cloudflare Pages/Netlify and
+pages. `apps/web/vite.config.ts` sets these headers for `dev`/`preview`;
+`apps/web/public/_headers` and `apps/web/vercel.json` do the same for static hosting (Cloudflare Pages/Netlify and
 Vercel respectively).
 
 ## Scripts
 
-- `npm run dev` — start the dev server
-- `npm run build` — type-check and build for production
-- `npm run test` — run unit tests (transport, latency trimming, limiter, chunking, helpers)
-- `npm run prepare-model` — download and patch the separation model (`--force` to rebuild)
-- `npm run lint` — lint the codebase
+Run from the repo root:
+
+- `npm run dev` — start the web app's dev server
+- `npm run build` — type-check every package and build the web app
+- `npm run test` — unit tests for all packages
+- `npm run typecheck` — type-check only
+- `npm run lint` — lint, including the package-boundary rules
+- `npm run prepare-model` — download and patch the separation model (`-- --force` to rebuild)
 
 ## License
 

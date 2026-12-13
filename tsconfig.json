@@ -1,7 +1,13 @@
 {
   "files": [],
   "references": [
-    { "path": "./tsconfig.app.json" },
-    { "path": "./tsconfig.node.json" }
+    { "path": "./packages/music" },
+    { "path": "./packages/audio-engine" },
+    { "path": "./packages/analysis" },
+    { "path": "./packages/stem-separation" },
+    { "path": "./packages/react" },
+    { "path": "./packages/ui" },
+    { "path": "./apps/web" },
+    { "path": "./apps/web/tsconfig.node.json" }
   ]
 }

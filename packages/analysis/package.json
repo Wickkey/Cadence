@@ -1,0 +1,14 @@
+{
+  "name": "@cadence/analysis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "In-browser song analysis (musical key, BPM), run in a Web Worker. No dependencies.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cadence/music": "0.1.0"
+  }
+}

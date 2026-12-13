@@ -1,0 +1,22 @@
+{
+  "name": "@cadence/stem-separation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "In-browser stem separation (htdemucs via onnxruntime-web), framework-free.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "prepare-model": "node --max-old-space-size=4096 scripts/prepare-model.mjs"
+  },
+  "dependencies": {
+    "@cadence/music": "0.1.0",
+    "onnxruntime-web": "^1.20.1",
+    "idb-keyval": "^6.2.1"
+  },
+  "devDependencies": {
+    "onnx-proto": "^8.0.1"
+  }
+}

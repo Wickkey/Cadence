@@ -1,0 +1,15 @@
+{
+  "name": "@cadence/audio-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Framework-free Web Audio engine: synced multi-track playback with transpose and tempo, offline rendering, decoding, WAV export.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@cadence/music": "0.1.0",
+    "signalsmith-stretch": "^1.3.2"
+  }
+}
