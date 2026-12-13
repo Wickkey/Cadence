@@ -23,10 +23,12 @@ audio file, its lyrics, and the separated stems never leave the tab.
   `onnxruntime-web`, on demand. Once done, playback switches to the stems and
   each can be muted (e.g. mute vocals for karaoke).
 - **Tempo** control as a target BPM (50%–200%), independent of key.
-- **Key and BPM detection**, automatic on load. The key badge follows your
-  transpose (A minor +2 → "B minor"). A ½× / 2× fix corrects a BPM that's
-  off by an octave. Expect about 70–80% key accuracy on pop music; the
-  usual miss is the relative major/minor, shown with a "~" when unsure.
+- **Key and BPM detection**, automatic on load. Keys come from
+  [Keysh](https://github.com/dmckean44/keysh), the most accurate open-source
+  key detector with published benchmarks (78% exact on GiantSteps+, on par
+  with Mixed In Key), ported to run in the browser. The key badge follows
+  your transpose (A minor +2 → "B minor") and shows "~" when the model is
+  under 50% sure. A ½× / 2× fix corrects a BPM that's off by an octave.
 - **Downloads** (WAV) of the song/mix and of each stem, in the chosen key and
   tempo (e.g. `Song (+2, 110 BPM).wav`).
 
@@ -103,6 +105,17 @@ Run from the repo root:
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Dependencies are MIT-licensed too (React,
-Vite, onnxruntime-web, htdemucs, and the Signalsmith Stretch pitch shifter).
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Cadence's code is MIT — see [LICENSE](LICENSE). Its dependencies are
+MIT-licensed too (React, Vite, onnxruntime-web, htdemucs, the Signalsmith
+Stretch pitch shifter, and Keysh's code), **with one exception: the Keysh key
+model** (`packages/analysis/src/keysh/keysh-162k.onnx`) is
+[CC BY-NC-SA 4.0](packages/analysis/src/keysh/MODEL-LICENSE.txt), which
+means:
+
+- **non-commercial use only** while it's included;
+- **attribution:** the app credits Keysh in its footer;
+- **share-alike:** anything built from the model must keep that licence.
+
+To use Cadence commercially, swap in a commercially licensed key model (Keysh's
+MIT code can be retrained on data you're allowed to use) or use the built-in
+classic detector (`detectKey`). The analysis API stays the same either way.

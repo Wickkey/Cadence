@@ -234,7 +234,20 @@ function App() {
         )}
       </main>
 
-      <footer className="footer">Your audio never leaves this tab.</footer>
+      <footer className="footer">
+        <p>Your audio never leaves this tab.</p>
+        <p>
+          Key detection uses the{' '}
+          <a href="https://github.com/dmckean44/keysh" target="_blank" rel="noreferrer">
+            Keysh
+          </a>{' '}
+          model by dmckean44, licensed{' '}
+          <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">
+            CC BY-NC-SA 4.0
+          </a>
+          .
+        </p>
+      </footer>
     </div>
   )
 }

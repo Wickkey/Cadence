@@ -115,21 +115,40 @@ no error.
 
 ## Key and BPM detection (`@cadence/analysis`)
 
-Runs automatically after a song loads, in a Web Worker (~0.9 s for a
-3-minute song), on a mono mixdown decimated to ~11 kHz.
+Runs automatically after a song loads, in a Web Worker (~3 s for a typical
+song, never blocking playback).
 
-- **Key**: chromagram from a 4096-point STFT. Only spectral peaks between
-  65 Hz and 2.1 kHz count, weighted by closeness to a semitone, and each frame
-  is normalized. The song total is correlated against the 24 rotated
-  Krumhansl–Kessler major/minor profiles. Confidence is the winner's margin
-  over the runner-up; the UI hedges below 0.25 ("~"). Typical accuracy for
-  this method is roughly 70–80% on pop; most misses are the relative key.
+- **Key: [Keysh](https://github.com/dmckean44/keysh)**, chosen as the most
+  accurate open-source detector with published, reproducible benchmarks:
+  78.3% exact / 83.2 MIREX-weighted on GiantSteps+ (566 club tracks never
+  trained on). That is level with Kuartz (79.7 / 84.2) and Mixed In Key 11
+  (77.2 / 82.8), and far ahead of classic profile methods (Essentia 30.5%,
+  KeyFinder 45.4% exact on the original GiantSteps). It's a 162k-weight
+  pitch-equivariant CNN over a constant-Q spectrogram.
+  - `keysh/excerpts.ts` ports its excerpt choice: up to four 30 s excerpts,
+    skipping silence.
+  - `keysh/cqt.ts` reproduces `librosa.cqt` (144 bins, 24 per octave from
+    41.2 Hz, hop 4096 at 22,050 Hz) octave by octave, with librosa's exact
+    filters. Unit-tested against a librosa fixture: mean difference 0.003 on
+    the log scale.
+  - `keysh/detect.ts` runs the 0.7 MB ONNX model on onnxruntime-web (WASM,
+    one thread). Confidence is the model's calibrated probability; the UI
+    hedges below 0.5 ("~").
+  - **Verified end to end:** on 27 real songs, the browser port picks the
+    same key as the Python package every time, with probabilities within 0.01.
+  - **Licence:** weights are CC BY-NC-SA 4.0 (non-commercial, attribution,
+    share-alike; credited in the app footer). The interface hides the model,
+    so a commercially licensed one can replace it later.
+- **Key fallback**: the classic method (chroma from spectral peaks
+  correlated with the 24 Krumhansl–Kessler profiles), used automatically if
+  the model can't load.
 - **BPM**: spectral-flux onset envelope (~172 frames/s) with a ~1 s
   moving-average subtracted, then autocorrelation over 60–200 BPM. Each period
   is scored by its own peak plus its 2× and 4× multiples, under a
   log-Gaussian preference around 120 BPM, with parabolic interpolation for
   sub-frame precision. The result is folded into 80–160 BPM. Double/half
   confusion is inherent (is it 70 or 140?), so the UI has a ½× / 2× fix.
+- BPM runs on a mono mixdown decimated to ~11 kHz.
 - Tests synthesize chord progressions in six keys and drum loops at ten
   tempos and check the answers (exact key; ±1 BPM, or the folded octave).
 
@@ -202,8 +221,8 @@ Pages/Netlify) and `apps/web/vercel.json` (Vercel) so production deploys keep mu
   captions during playback. Never scraped or bundled by the app.
 - **Time signature**: 3/4, 4/4, 5/4 via accent patterns on the onset
   envelope `@cadence/analysis` already computes.
-- **Better key accuracy**: run key detection on the separated bass + other
-  stems (no drums or vocals) once they exist.
+- **Key changes**: Keysh also reports opening/closing keys (first/last
+  30 s); not surfaced yet.
 - **Higher-quality tempo**: Signalsmith's buffer mode stretches with its own
   resampler instead of the browser's `playbackRate`; it needs one node per
   stem and the audio copied into the worklet.

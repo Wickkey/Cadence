@@ -24,7 +24,9 @@ function boundary(files, forbidden, message) {
         {
           patterns: [
             { group: forbidden, message },
-            { group: ['../*', '!../src/*'], message: 'Import other packages by name (@cadence/…), not by path.' },
+            // Sources sit at most two folders deep (src/, src/<module>/), so
+            // `../../` from either reaches outside the package's src.
+            { group: ['../../**'], message: 'Import other packages by name (@cadence/…), not by path.' },
           ],
         },
       ],

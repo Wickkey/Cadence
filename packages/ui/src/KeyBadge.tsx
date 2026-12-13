@@ -10,7 +10,7 @@ interface KeyBadgeProps {
   analyzing?: boolean
 }
 
-export const LOW_CONFIDENCE = 0.25
+export const LOW_CONFIDENCE = 0.5
 
 /**
  * The key you're hearing ("B minor"), with the original in the tooltip when

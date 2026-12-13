@@ -2,7 +2,8 @@ import { pitchClass, type MusicalKey } from '@cadence/music'
 import { forEachSpectrum } from './fft'
 
 /**
- * Key detection: a chromagram (energy per pitch class, summed over the song)
+ * Classic key detection, used as the fallback when the Keysh model can't
+ * run (see keysh/detect.ts for the default). A chromagram (energy per pitch class, summed over the song)
  * correlated against the 24 rotated major/minor key profiles of Krumhansl &
  * Kessler (1982). The classic approach; roughly 70–80% right on pop music,
  * with most misses being the relative or a closely related key.
@@ -17,21 +18,24 @@ const MAX_HZ = 2100 // ~C7
 
 export interface KeyCandidate {
   key: MusicalKey
-  /** Pearson correlation of the song's chroma with the key profile (−1…1). */
+  /** Keysh: probability (0–1). Profile method: correlation with the key profile (−1…1). */
   score: number
 }
 
 export interface KeyEstimate {
   key: MusicalKey
   /**
-   * 0–1: how clearly the best key beats the runner-up. Below ~0.25 the
-   * answer is a coin flip between the top candidates.
+   * 0–1. Keysh: the model's calibrated probability for `key`. Profile
+   * method: how clearly the best key beats the runner-up. Either way, below
+   * 0.5 treat the answer as a guess between the top candidates.
    */
   confidence: number
   /** All 24 keys, best first. */
   candidates: KeyCandidate[]
-  /** Normalized energy per pitch class (C … B), summing to 1. */
+  /** Share of the music on each pitch class (C … B), summing to 1. */
   chroma: number[]
+  /** 'keysh' (neural, default) or 'profile' (classic fallback). */
+  method: 'keysh' | 'profile'
 }
 
 /**
@@ -100,7 +104,7 @@ export function keyFromChroma(chroma: number[]): KeyEstimate {
   candidates.sort((a, b) => b.score - a.score)
   const [best, second] = candidates
   const confidence = Math.max(0, Math.min(1, ((best.score - second.score) / Math.max(best.score, 1e-6)) * 5))
-  return { key: best.key, confidence, candidates, chroma }
+  return { key: best.key, confidence, candidates, chroma, method: 'profile' }
 }
 
 /** Estimates the key of a mono signal (ideally ~11 kHz; see analyze.ts). */

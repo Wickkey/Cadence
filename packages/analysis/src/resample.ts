@@ -10,15 +10,9 @@ export function mixToMono(channels: Float32Array[]): Float32Array {
   return mono
 }
 
-/**
- * Decimates by an integer `factor` with a windowed-sinc low-pass filter
- * (only the kept samples are computed). Analysis needs nothing above ~5 kHz,
- * so working at ~11 kHz makes every later step 4× cheaper.
- */
-export function decimate(signal: Float32Array, factor: number, taps = 63): Float32Array {
-  if (factor <= 1) return signal
+/** Blackman-windowed sinc low-pass kernel with `taps` taps and cutoff `cutoff` (fraction of the input rate). */
+function lowpassKernel(taps: number, cutoff: number): Float64Array {
   const half = Math.floor(taps / 2)
-  const cutoff = 0.45 / factor // fraction of the input rate
   const kernel = new Float64Array(taps)
   let sum = 0
   for (let i = 0; i < taps; i++) {
@@ -30,7 +24,17 @@ export function decimate(signal: Float32Array, factor: number, taps = 63): Float
     sum += kernel[i]
   }
   for (let i = 0; i < taps; i++) kernel[i] /= sum
+  return kernel
+}
 
+/**
+ * Decimates by an integer `factor` with a windowed-sinc low-pass filter
+ * (only the kept samples are computed). Amplitude is preserved.
+ */
+export function decimate(signal: Float32Array, factor: number, taps = 63): Float32Array {
+  if (factor <= 1) return signal
+  const half = Math.floor(taps / 2)
+  const kernel = lowpassKernel(taps, 0.45 / factor)
   const out = new Float32Array(Math.floor(signal.length / factor))
   for (let o = 0; o < out.length; o++) {
     const center = o * factor
@@ -47,4 +51,35 @@ export function decimate(signal: Float32Array, factor: number, taps = 63): Float
 /** The integer decimation factor that brings `sampleRate` closest to `target`. */
 export function decimationFactor(sampleRate: number, target: number): number {
   return Math.max(1, Math.round(sampleRate / target))
+}
+
+/**
+ * Resamples to any rate with a windowed-sinc interpolator (for downsampling,
+ * the kernel is widened to low-pass below the new Nyquist). Integer ratios
+ * take the cheaper `decimate` path.
+ */
+export function resample(signal: Float32Array, from: number, to: number, halfWidth = 32): Float32Array {
+  if (from === to) return signal
+  const ratio = from / to
+  if (Number.isInteger(ratio)) return decimate(signal, ratio, 4 * halfWidth - 1)
+  const scale = Math.min(1, to / from) * 0.95 // cutoff as a fraction of the input Nyquist
+  const reach = Math.ceil(halfWidth / scale)
+  const out = new Float32Array(Math.floor((signal.length * to) / from))
+  for (let o = 0; o < out.length; o++) {
+    const pos = o * ratio
+    const center = Math.floor(pos)
+    let acc = 0
+    let norm = 0
+    for (let i = center - reach + 1; i <= center + reach; i++) {
+      const x = (pos - i) * scale
+      const sinc = x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)
+      const t = (i - pos) / reach
+      const window = Math.abs(t) >= 1 ? 0 : 0.42 + 0.5 * Math.cos(Math.PI * t) + 0.08 * Math.cos(2 * Math.PI * t)
+      const w = sinc * window
+      norm += w
+      if (i >= 0 && i < signal.length) acc += signal[i] * w
+    }
+    out[o] = norm ? acc / norm : 0
+  }
+  return out
 }
