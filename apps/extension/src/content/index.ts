@@ -8,6 +8,43 @@ import { captureVideo } from './capture'
 import { VideoAudio } from './videoAudio'
 
 const PANEL_ID = 'cadence-panel'
+const OVERLAY_ID = 'cadence-overlay'
+
+/** Covers the player during Prepare: what's happening, progress, and Cancel. */
+function showOverlay(onCancel: () => void): { progress(fraction: number): void; remove(): void } {
+  document.getElementById(OVERLAY_ID)?.remove()
+  const player = document.querySelector<HTMLElement>('#movie_player')
+  const overlay = document.createElement('div')
+  overlay.id = OVERLAY_ID
+  Object.assign(overlay.style, {
+    position: 'absolute', inset: '0', zIndex: '100', display: 'flex', flexDirection: 'column', alignItems: 'center',
+    justifyContent: 'center', gap: '14px', background: 'rgb(10 10 16 / 0.88)', color: '#fff', textAlign: 'center',
+    font: '500 16px/1.4 Roboto, system-ui, sans-serif', padding: '24px', backdropFilter: 'blur(6px)',
+  })
+  const title = document.createElement('div')
+  title.textContent = 'Cadence is listening to this song'
+  Object.assign(title.style, { fontSize: '20px', fontWeight: '600' })
+  const detail = document.createElement('div')
+  detail.textContent = 'Muted, at double speed, once — stems are separated at the same time.'
+  Object.assign(detail.style, { opacity: '0.75', fontSize: '14px' })
+  const track = document.createElement('div')
+  Object.assign(track.style, { width: 'min(360px, 70%)', height: '6px', borderRadius: '3px', background: 'rgb(255 255 255 / 0.2)', overflow: 'hidden' })
+  const fill = document.createElement('div')
+  Object.assign(fill.style, { width: '0%', height: '100%', background: '#8b95ff', transition: 'width 0.25s linear' })
+  track.append(fill)
+  const cancel = document.createElement('button')
+  cancel.textContent = 'Cancel'
+  Object.assign(cancel.style, { font: 'inherit', fontSize: '14px', color: '#fff', background: 'transparent', border: '1px solid rgb(255 255 255 / 0.5)', borderRadius: '18px', padding: '6px 16px', cursor: 'pointer' })
+  cancel.addEventListener('click', onCancel)
+  overlay.append(title, detail, track, cancel)
+  // Block clicks to the player underneath (they'd pause or seek the capture).
+  for (const type of ['click', 'dblclick', 'keydown']) overlay.addEventListener(type, (e) => e.target !== cancel && e.stopPropagation())
+  ;(player ?? document.body).append(overlay)
+  return {
+    progress: (fraction) => (fill.style.width = `${Math.round(fraction * 100)}%`),
+    remove: () => overlay.remove(),
+  }
+}
 const panelOrigin = new URL(chrome.runtime.getURL('')).origin
 
 let audio: VideoAudio | null = null
@@ -125,17 +162,24 @@ async function handle(message: ToContent): Promise<void> {
       const a = await ensureAudio()
       if (!a || !v) return send({ type: 'capture-error', message: 'No video to capture.' })
       capture?.abort()
-      capture = new AbortController()
+      const controller = new AbortController()
+      capture = controller
+      const overlay = showOverlay(() => controller.abort())
       try {
         const rate = await captureVideo(v, a, chrome.runtime.getURL('worklets/capture-processor.js'), {
           onChunk: (channels, sampleRate) => send({ type: 'capture-chunk', channels, sampleRate }, channels.map((c) => c.buffer)),
-          onProgress: (fraction) => send({ type: 'capture-progress', fraction }),
+          onProgress: (fraction) => {
+            overlay.progress(fraction)
+            send({ type: 'capture-progress', fraction })
+          },
           isAd,
-        }, capture.signal)
+        }, controller.signal)
         send({ type: 'capture-done', sampleRate: rate })
       } catch (error) {
-        send({ type: 'capture-error', message: error instanceof Error ? error.message : String(error) })
+        const cancelled = controller.signal.aborted
+        send({ type: 'capture-error', cancelled, message: cancelled ? 'Cancelled.' : error instanceof Error ? error.message : String(error) })
       } finally {
+        overlay.remove()
         capture = null
         a.apply(settings, v)
       }

@@ -28,7 +28,7 @@ export type ToPanel =
   /** Captured audio in chunks, then 'capture-done'. Channels are at `sampleRate` (content time). */
   | { type: 'capture-chunk'; channels: Float32Array[]; sampleRate: number }
   | { type: 'capture-done'; sampleRate: number }
-  | { type: 'capture-error'; message: string }
+  | { type: 'capture-error'; message: string; cancelled?: boolean }
   | { type: 'audio-error'; message: string }
 
 export interface AudioSettings {

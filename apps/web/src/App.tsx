@@ -1,7 +1,8 @@
 import { decodeAndResample } from '@cadence/audio-engine'
 import { WHISPER_LANGUAGES } from '@cadence/lyrics'
-import { bpmAtRate, stripExtension, transposeKey } from '@cadence/music'
+import { bpmAtRate, keyName, stripExtension, transposeKey } from '@cadence/music'
 import {
+  useChordNotation,
   useChords,
   useChordSheet,
   useExport,
@@ -19,6 +20,7 @@ import {
   KeyBadge,
   LyricsSheet,
   LyricsToolbar,
+  NotationToggle,
   SeparationProgress,
   StemList,
   TempoControl,
@@ -116,7 +118,9 @@ function App() {
   const exportSettings = { semitones, rate, bpm: originalBpm ? bpmAtRate(originalBpm, rate) : null }
 
   const heardKey = detected ? transposeKey(detected.key.key, semitones) : null
+  const [notation, setNotation] = useChordNotation()
   const sheet = useChordSheet({
+    notation,
     chords: chords.status === 'done' ? chords.analysis.segments : null,
     lines: lyrics.lines,
     semitones,
@@ -234,10 +238,13 @@ function App() {
               <h2 id="sheet-title" className="card__title">
                 Chords &amp; lyrics
               </h2>
-              {!stems && lyrics.state.lyrics?.source === 'lrclib' && (
-                <span className="card__meta">Separate stems to line lyrics up automatically</span>
-              )}
+              <span className="card__meta">
+                <NotationToggle value={notation} onChange={setNotation} keyName={heardKey ? keyName(heardKey) : null} />
+              </span>
             </div>
+            {!stems && lyrics.state.lyrics?.source === 'lrclib' && (
+              <p className="status">Tip: separate the stems and the lyrics line up with the vocals automatically.</p>
+            )}
             <ChordStrip
               current={sheet.current}
               next={sheet.next}

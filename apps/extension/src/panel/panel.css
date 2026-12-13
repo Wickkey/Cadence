@@ -77,3 +77,9 @@ body {
 .panel .control__caption {
   display: none;
 }
+
+.panel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -3,6 +3,7 @@ import { semitonesForRate } from '@cadence/music'
 import type { AudioSettings } from '../shared/messages'
 
 const FADE = 0.01
+const CONTEXT_RATE = 96000
 
 /**
  * The audio graph on YouTube's <video> (a page can only tap an element
@@ -25,6 +26,8 @@ export class VideoAudio {
   private readonly dry: GainNode
   private readonly wet: GainNode
   private readonly gate: GainNode
+  /** Silences the speakers during Prepare (the capture tap is before it). */
+  private readonly captureMute: GainNode
   readonly source: MediaElementAudioSourceNode
   private settings: AudioSettings = { semitones: 0, rate: 1, karaoke: false, muteOriginal: false }
 
@@ -54,18 +57,21 @@ export class VideoAudio {
     this.dry = new GainNode(context, { gain: 1 })
     this.wet = new GainNode(context, { gain: 0 })
     this.gate = new GainNode(context, { gain: 1 })
+    this.captureMute = new GainNode(context, { gain: 1 })
     const output = createOutputStage(context)
 
     this.source.connect(kIn)
     kOut.connect(shifter).connect(this.wet).connect(this.gate)
     kOut.connect(delay).connect(this.dry).connect(this.gate)
-    this.gate.connect(output.input)
+    this.gate.connect(this.captureMute).connect(output.input)
     output.output.connect(context.destination)
   }
 
   static async attach(video: HTMLVideoElement, libraryUrl: string): Promise<VideoAudio> {
     configurePitchShifter({ libraryUrl })
-    const context = new AudioContext()
+    // 96 kHz so Prepare's 2× capture keeps the song's full bandwidth: at 2×
+    // a 48 kHz graph could only carry up to 12 kHz of the original.
+    const context = new AudioContext({ sampleRate: CONTEXT_RATE })
     const shifter = await createPitchShifter(context, 0)
     const latency = await shifterLatency(shifter)
     return new VideoAudio(video, context, shifter, latency)
@@ -95,6 +101,13 @@ export class VideoAudio {
     set(this.karaoke.side.gain, karaoke ? 1 : 0)
     set(this.karaoke.plain.gain, karaoke ? 0 : 1)
     set(this.gate.gain, muteOriginal ? 0 : 1)
+  }
+
+  /** Mutes the speakers while Prepare plays the video fast. */
+  setCapturing(capturing: boolean): void {
+    const param = this.captureMute.gain
+    param.cancelScheduledValues(this.context.currentTime)
+    param.setTargetAtTime(capturing ? 0 : 1, this.context.currentTime, FADE / 2)
   }
 
   async resume(): Promise<void> {

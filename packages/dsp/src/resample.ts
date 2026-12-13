@@ -62,11 +62,35 @@ export function resample(signal: Float32Array, from: number, to: number, halfWid
   if (from === to) return signal
   const ratio = from / to
   if (Number.isInteger(ratio)) return decimate(signal, ratio, 4 * halfWidth - 1)
+  return resampleRange(signal, from, to, 0, Math.floor((signal.length * to) / from), halfWidth)
+}
+
+/** Input samples on each side of an output sample that `resampleRange` reads. */
+export function resampleReach(from: number, to: number, halfWidth = 32): number {
+  return Math.ceil(halfWidth / (Math.min(1, to / from) * 0.95)) + 1
+}
+
+/**
+ * Output samples [outStart, outStart + outLength) of resampling `signal`
+ * from `from` Hz to `to` Hz — exactly what `resample` would produce there, so
+ * a stream can be converted piece by piece without seams. Input beyond the
+ * end counts as silence; for streaming, only ask for outputs whose input
+ * neighbourhood (`resampleReach`) has arrived.
+ */
+export function resampleRange(
+  signal: Float32Array,
+  from: number,
+  to: number,
+  outStart: number,
+  outLength: number,
+  halfWidth = 32,
+): Float32Array {
+  const ratio = from / to
   const scale = Math.min(1, to / from) * 0.95 // cutoff as a fraction of the input Nyquist
   const reach = Math.ceil(halfWidth / scale)
-  const out = new Float32Array(Math.floor((signal.length * to) / from))
-  for (let o = 0; o < out.length; o++) {
-    const pos = o * ratio
+  const out = new Float32Array(outLength)
+  for (let j = 0; j < outLength; j++) {
+    const pos = (outStart + j) * ratio
     const center = Math.floor(pos)
     let acc = 0
     let norm = 0
@@ -79,7 +103,7 @@ export function resample(signal: Float32Array, from: number, to: number, halfWid
       norm += w
       if (i >= 0 && i < signal.length) acc += signal[i] * w
     }
-    out[o] = norm ? acc / norm : 0
+    out[j] = norm ? acc / norm : 0
   }
   return out
 }

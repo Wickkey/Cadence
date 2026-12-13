@@ -41,6 +41,7 @@ export async function captureVideo(
   }
 
   try {
+    audio.setCapturing(true)
     video.pause()
     video.currentTime = 0
     ;(video as HTMLVideoElement & { preservesPitch: boolean }).preservesPitch = false
@@ -71,6 +72,7 @@ export async function captureVideo(
     await new Promise((r) => setTimeout(r, 300))
     return contentRate
   } finally {
+    audio.setCapturing(false)
     audio.source.disconnect(tap)
     tap.port.onmessage = null
     video.pause()

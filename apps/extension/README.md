@@ -5,11 +5,13 @@ watch page it adds a **Cadence panel** at the top of the right column:
 
 - **Key** (±12 semitones) and **tempo**, live on the video.
 - **Quick vocal cut:** instant, rough centre-channel cancellation.
-- **Prepare:** plays the video silently at 2× once (about half its length),
-  then on your device it:
-  - separates the stems (vocals, drums, bass, other), which then play in sync
-    with the video so each can be muted;
-  - detects key, BPM and chords.
+- **Prepare:** listens to the video once, muted, at 2×, behind an overlay
+  with progress and Cancel. While it listens, it separates the stems on your
+  device, so the stems are ready about when the listen ends (a 3-minute song
+  takes about 1:45). Afterwards:
+  - the stems (vocals, drums, bass, other) play in sync with the video, and
+    each can be muted;
+  - the panel shows the key, BPM and chords.
 - **Chords and synced lyrics:**
   - lyrics come from LRCLIB by video title, and are lined up with the vocals
     after Prepare;
@@ -43,6 +45,14 @@ icon on the extension's card.
 - **Prepare:** captures at 2× with pitch preservation off, so the samples are
   simply the song at half the sample rate; declaring that rate recovers it
   exactly.
+  - The audio graph runs at 96 kHz so the capture keeps the song's full
+    bandwidth (at 48 kHz, 2× would cut it at 12 kHz).
+  - The speakers are muted during capture.
+  - Captured audio is converted to 44.1 kHz piece by piece and streamed into
+    separation (`StemSeparator.stream`), so each chunk is separated as soon
+    as it arrives.
+  - On Kesariya (2:52) the stems were ready 104 s after clicking Prepare,
+    against 209 s when separation waited for the whole capture.
   - YouTube ads are skipped.
   - Capture stops just before the end, so YouTube doesn't autoplay the next video.
   - Afterwards the video returns to where you were, paused.

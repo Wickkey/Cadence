@@ -4,13 +4,14 @@ import {
   activeLineIndex,
   buildChordSheet,
   chordAt,
-  chordName,
-  prefersFlats,
+  chordLabel,
   transposeChord,
+  type Chord,
+  type ChordNotation,
   type MusicalKey,
   type SheetInputLine,
 } from '@cadence/music'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 /** One sheet row as display data (what @cadence/ui's LyricsSheet takes). */
 export interface ChordSheetLine {
@@ -34,6 +35,7 @@ export function useChordSheet({
   key,
   position,
   duration,
+  notation = 'letters',
 }: {
   chords: ChordSegment[] | null
   lines: LyricLine[]
@@ -41,8 +43,10 @@ export function useChordSheet({
   key: MusicalKey | null
   position: number
   duration: number
+  /** Letters (Am, F) or Roman numerals in `key` (vi, IV). */
+  notation?: ChordNotation
 }) {
-  const flats = prefersFlats(key)
+  const label = useCallback((c: Chord) => chordLabel(c, { notation, key }), [notation, key])
   const timed = useMemo(() => (chords ?? []).map((c) => ({ ...c, chord: transposeChord(c.chord, semitones) })), [chords, semitones])
 
   const sheet = useMemo(() => {
@@ -56,18 +60,40 @@ export function useChordSheet({
     () =>
       sheet.map((line) => ({
         start: line.start,
-        words: line.words.map((w) => ({ text: w.text, chord: w.chords[0] ? chordName(w.chords[0], { flats }) : undefined })),
-        chords: line.chords.map((c) => chordName(c, { flats })),
+        words: line.words.map((w) => ({ text: w.text, chord: w.chords[0] ? label(w.chords[0]) : undefined })),
+        chords: line.chords.map(label),
       })),
-    [sheet, flats],
+    [sheet, label],
   )
 
   const { current, next } = chordAt(timed, position)
   return {
     lines: views,
     activeIndex: activeLineIndex(sheet, position),
-    current: current && current.chord.kind !== 'none' ? chordName(current.chord, { flats }) : null,
-    next: next ? chordName(next.chord, { flats }) : null,
+    current: current && current.chord.kind !== 'none' ? label(current.chord) : null,
+    next: next ? label(next.chord) : null,
     nextIn: next ? next.start - position : null,
   }
+}
+
+const NOTATION_KEY = 'cadence.chordNotation'
+
+/** The user's chord notation choice, remembered on this device. */
+export function useChordNotation(): [ChordNotation, (value: ChordNotation) => void] {
+  const [value, setValue] = useState<ChordNotation>(() => {
+    try {
+      return localStorage.getItem(NOTATION_KEY) === 'numerals' ? 'numerals' : 'letters'
+    } catch {
+      return 'letters'
+    }
+  })
+  const set = useCallback((next: ChordNotation) => {
+    setValue(next)
+    try {
+      localStorage.setItem(NOTATION_KEY, next)
+    } catch {
+      // Storage unavailable (private mode): the choice lasts this session.
+    }
+  }, [])
+  return [value, set]
 }

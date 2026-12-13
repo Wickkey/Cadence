@@ -1,5 +1,5 @@
 // @cadence/stem-separation — in-browser stem separation, framework-free.
-export { StemSeparator, type StemSeparatorOptions, type SeparateOptions } from './StemSeparator'
+export { StemSeparator, SeparationStream, type StemSeparatorOptions, type SeparateOptions } from './StemSeparator'
 export {
   STEM_NAMES,
   TARGET_SAMPLE_RATE,

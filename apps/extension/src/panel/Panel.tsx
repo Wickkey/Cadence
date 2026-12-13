@@ -1,12 +1,13 @@
-import { bpmAtRate, transposeKey } from '@cadence/music'
+import { bpmAtRate, keyName, transposeKey } from '@cadence/music'
 import { WHISPER_LANGUAGES } from '@cadence/lyrics'
-import { useChords, useChordSheet, useExport, useLyrics, useSongAnalysis, useStemSeparation } from '@cadence/react'
+import { useChordNotation, useChords, useChordSheet, useExport, useLyrics, useSongAnalysis, useStemSeparation } from '@cadence/react'
 import {
   BpmCorrection,
   ChordStrip,
   KeyBadge,
   LyricsSheet,
   LyricsToolbar,
+  NotationToggle,
   SeparationProgress,
   StemList,
   TempoControl,
@@ -15,7 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ToPanel } from '../shared/messages'
 import { useBridge } from './bridge'
-import { assembleCapture } from './capture'
+import { CaptureConverter } from './capture'
 import { useStemFollower } from './useStemFollower'
 
 const MODEL_URL = chrome.runtime.getURL('models/htdemucs-web.onnx')
@@ -24,7 +25,6 @@ const STEM_ITEMS = (['vocals', 'drums', 'bass', 'other'] as const).map((id) => (
 type Prepare =
   | { status: 'idle' }
   | { status: 'capturing'; fraction: number }
-  | { status: 'assembling' }
   | { status: 'ready' }
   | { status: 'error'; message: string }
 
@@ -37,17 +37,19 @@ export function Panel() {
   const [prepare, setPrepare] = useState<Prepare>({ status: 'idle' })
   const [song, setSong] = useState<AudioBuffer | null>(null)
   const [audioError, setAudioError] = useState<string | null>(null)
-  const chunks = useRef<Float32Array[][]>([])
+  /** The capture in progress: converts audio as it arrives and feeds separation. */
+  const capture = useRef<{ converter: CaptureConverter; stream: { push(c: Float32Array[]): void; finish(): Promise<void>; cancel(): void } } | null>(null)
 
   const separation = useStemSeparation({ modelUrl: MODEL_URL })
   const { exporting, error: exportError, exportTracks } = useExport()
-  const { stems, separate, reset: resetSeparation } = separation
+  const { stems, startStream, reset: resetSeparation } = separation
 
   const onMessage = useCallback(
     (message: ToPanel) => {
       switch (message.type) {
         case 'reset':
-          chunks.current = []
+          capture.current?.stream.cancel()
+          capture.current = null
           setSong(null)
           setPrepare({ status: 'idle' })
           setKaraoke(false)
@@ -59,22 +61,26 @@ export function Panel() {
           setPrepare({ status: 'capturing', fraction: message.fraction })
           return
         case 'capture-chunk':
-          chunks.current.push(message.channels)
+          capture.current?.converter.push(message.channels, message.sampleRate)
           return
-        case 'capture-done':
-          setPrepare({ status: 'assembling' })
-          assembleCapture(chunks.current, message.sampleRate).then(
-            (buffer) => {
-              chunks.current = []
-              setSong(buffer)
-              setPrepare({ status: 'ready' })
-            },
-            (error: unknown) => setPrepare({ status: 'error', message: String(error instanceof Error ? error.message : error) }),
-          )
+        case 'capture-done': {
+          const current = capture.current
+          if (!current) return
+          capture.current = null
+          try {
+            setSong(current.converter.finish())
+            setPrepare({ status: 'ready' })
+            void current.stream.finish()
+          } catch (error) {
+            current.stream.cancel()
+            setPrepare({ status: 'error', message: String(error instanceof Error ? error.message : error) })
+          }
           return
+        }
         case 'capture-error':
-          chunks.current = []
-          setPrepare({ status: 'error', message: message.message })
+          capture.current?.stream.cancel()
+          capture.current = null
+          setPrepare(message.cancelled ? { status: 'idle' } : { status: 'error', message: message.message })
           return
         case 'audio-error':
           setAudioError(message.message)
@@ -85,10 +91,13 @@ export function Panel() {
   )
   const { video, position, send } = useBridge(onMessage)
 
-  // Separate as soon as the capture is assembled.
-  useEffect(() => {
-    if (song) void separate(song)
-  }, [song, separate])
+  /** Prepare: capture the video and separate it at the same time. */
+  const startPrepare = () => {
+    const stream = startStream(video.duration)
+    capture.current = { converter: new CaptureConverter((channels) => stream.push(channels)), stream }
+    setPrepare({ status: 'capturing', fraction: 0 })
+    send({ type: 'prepare' })
+  }
 
   const stemsActive = !!stems && useStems
   const sendSettings = useCallback(
@@ -112,11 +121,14 @@ export function Panel() {
   const lyrics = useLyrics({ title: video.title, duration: video.duration, audio: song, vocals: stems?.vocals ?? null })
   const detected = analysis.status === 'done' ? analysis.analysis : null
   const originalBpm = detected && detected.tempo.bpm > 0 ? detected.tempo.bpm * bpmFactor : null
+  const heardKey = detected ? transposeKey(detected.key.key, semitones) : null
+  const [notation, setNotation] = useChordNotation()
   const sheet = useChordSheet({
+    notation,
     chords: chords.status === 'done' ? chords.analysis.segments : null,
     lines: lyrics.lines,
     semitones,
-    key: detected ? transposeKey(detected.key.key, semitones) : null,
+    key: heardKey,
     position,
     duration: video.duration,
   })
@@ -196,24 +208,34 @@ export function Panel() {
       <section className="panel__section">
         {prepare.status === 'idle' && (
           <div className="panel__prepare">
-            <button type="button" className="button button--primary" onClick={() => send({ type: 'prepare' })} disabled={video.ad}>
+            <button type="button" className="button button--primary" onClick={startPrepare} disabled={video.ad}>
               Prepare
             </button>
             <span className="panel__hint">
-              Plays the video silently at 2× once ({Math.ceil(video.duration / 2)} s) to split the stems and find key, BPM and
-              chords.
+              Cadence listens to the song once — silently, at double speed (about {Math.ceil(video.duration / 2)} s) — and
+              splits the stems while it listens. Then you get stems, key, BPM and chords.
             </span>
           </div>
         )}
         {prepare.status === 'capturing' && (
           <div className="panel__prepare">
-            <SeparationProgress progress={{ fraction: prepare.fraction, message: `Listening to the song… ${Math.round(prepare.fraction * 100)}%` }} />
-            <button type="button" className="button button--link" onClick={() => send({ type: 'cancel-prepare' })}>
+            <SeparationProgress
+              progress={{ fraction: prepare.fraction, message: `Listening to the song (muted)… ${Math.round(prepare.fraction * 100)}%` }}
+            />
+            <button
+              type="button"
+              className="button button--link"
+              onClick={() => {
+                capture.current?.stream.cancel()
+                capture.current = null
+                send({ type: 'cancel-prepare' })
+                setPrepare({ status: 'idle' })
+              }}
+            >
               Cancel
             </button>
           </div>
         )}
-        {prepare.status === 'assembling' && <p className="status">Preparing the audio…</p>}
         {prepare.status === 'error' && (
           <p className="status status--error" role="alert">
             Prepare failed: {prepare.message}{' '}
@@ -257,6 +279,10 @@ export function Panel() {
       </section>
 
       <section className="panel__section">
+        <div className="panel__row">
+          <span className="field-label">Chords</span>
+          <NotationToggle value={notation} onChange={setNotation} keyName={heardKey ? keyName(heardKey) : null} />
+        </div>
         <ChordStrip
           current={sheet.current}
           next={sheet.next}

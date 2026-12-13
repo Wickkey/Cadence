@@ -181,6 +181,12 @@ songs (worst song 99.0%).
 transposes them with the key control, and spells sharps or flats by the key
 signature you're hearing.
 
+**Roman numerals** (`romanNumeral`) are relative to the detected key:
+- uppercase for major-type chords, lowercase for minor-type;
+- ° diminished, ø7 half-diminished, + augmented;
+- ♭/♯ for chords outside the scale (♭VII, ♭VI);
+- minor keys count from the minor tonic (A minor: Am = i, C = III, E = V).
+
 ## Constant-Q transform (`@cadence/dsp`)
 
 Both models were trained on `librosa.cqt` features, so `cqt()` reproduces
@@ -227,8 +233,13 @@ A Manifest V3 extension with two parts:
   the models in workers.
 
 **Prepare** captures the video at 2× with pitch preservation off, so the
-samples are the song at half the rate. It skips ads and stops just before the
-end, so autoplay doesn't trigger.
+samples are the song at half the rate.
+- The graph runs at 96 kHz, so 2× keeps full bandwidth.
+- The speakers are muted, and an overlay shows progress.
+- It skips ads and stops just before the end, so autoplay doesn't trigger.
+- The capture streams into `StemSeparator.stream()`, which separates each
+  ~8 s chunk once it's complete, so capture and separation overlap. Total
+  time is roughly the capture, not capture plus separation.
 
 **Stems** play from the panel's `PlaybackEngine`, following the video's
 play, pause, seek and speed; the measured drift is about 15 ms.

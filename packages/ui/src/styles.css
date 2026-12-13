@@ -694,3 +694,40 @@ p {
 .lyrics-bar__search {
   width: 160px;
 }
+
+/* ---------- Notation toggle ---------- */
+.notation {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.notation__option {
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notation__option[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.notation__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.notation__option:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}

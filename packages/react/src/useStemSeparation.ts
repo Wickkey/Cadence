@@ -57,5 +57,34 @@ export function useStemSeparation(options: StemSeparatorOptions) {
     }
   }, [])
 
-  return { progress, stems, separate, reset }
+  /**
+   * Starts a separation fed while the audio is still arriving (e.g. being
+   * captured): push 44.1 kHz stereo samples, then finish(). Stems appear in
+   * `stems` when done.
+   */
+  const startStream = useCallback((expectedSeconds: number) => {
+    runRef.current?.abort()
+    const run = new AbortController()
+    runRef.current = run
+    separatorRef.current ??= new StemSeparator(optionsRef.current)
+    setStems(null)
+    const stream = separatorRef.current.stream({ signal: run.signal, onProgress: setProgress, expectedSeconds })
+    return {
+      push: (channels: Float32Array[]) => {
+        if (!run.signal.aborted) stream.push(channels)
+      },
+      finish: async () => {
+        try {
+          const result = await stream.finish()
+          if (!run.signal.aborted) setStems(result)
+        } catch (error) {
+          if (run.signal.aborted) return
+          setProgress({ phase: 'error', fraction: 0, message: error instanceof Error ? error.message : String(error) })
+        }
+      },
+      cancel: () => run.abort(),
+    }
+  }, [])
+
+  return { progress, stems, separate, startStream, reset }
 }

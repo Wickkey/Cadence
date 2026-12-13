@@ -35,7 +35,10 @@ export function LyricsSheet({ lines, activeIndex, onSeek }: LyricsSheetProps) {
     const list = box.current
     const line = list?.children[activeIndex] as HTMLElement | undefined
     if (!list || !line) return
-    const target = line.offsetTop - list.clientHeight / 3
+    // Measure inside the box: offsetTop is relative to the nearest positioned
+    // ancestor, not the list, and overshot by everything above it.
+    const lineTop = line.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+    const target = lineTop - list.clientHeight / 3
     list.scrollTo({ top: Math.max(0, target), behavior: 'smooth' })
   }, [activeIndex])
 

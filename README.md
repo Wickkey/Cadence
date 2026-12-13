@@ -40,6 +40,8 @@ audio file, its lyrics, and the separated stems never leave the tab.
     vocals, which also picks the right version.
   - **Transcription:** Whisper can transcribe the vocals instead.
   - **Playback:** the sheet follows playback; click a line to jump there.
+  - **Notation:** chords show as letters (Am, F, C) or Roman numerals in the
+    detected key (vi, IV, I).
 - **YouTube extension** ([`apps/extension`](apps/extension)): all of the
   above on YouTube videos, in a panel beside the video. Personal use.
 
